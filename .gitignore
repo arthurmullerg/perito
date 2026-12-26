@@ -50,3 +50,6 @@ app.*.map.json
 # Só deste computador
 /rascunhos/
 /.github/modernize/
+
+# O Flutter que a Vercel baixa para montar o site
+/_flutter/
