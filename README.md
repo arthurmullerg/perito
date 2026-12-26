@@ -6,6 +6,8 @@ Um jogo de luta de robôs em que você **não luta**. Você monta o robô, assis
 quando ele cai, investiga: volta no tempo, examina as peças e decide qual delas
 causou a derrota. Aí troca uma peça e luta de novo.
 
+**[Jogar agora no navegador](https://perito-eight.vercel.app)**
+
 ![O robô caído no ferro-velho](docs/menu.jpg)
 
 ## Como se joga
