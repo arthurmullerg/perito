@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <!-- O "flutter build" troca este endereço pelo da pasta do site. -->
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <title>O Perito</title>
+  <meta name="description" content="Todo mundo viu ele cair. Ninguém viu por quê. Investigue a derrota, troque uma peça e lute de novo.">
+  <meta name="theme-color" content="#05080A">
+
+  <!-- O cartão que aparece quando alguém manda o link. Depois de publicar, a
+       imagem precisa do endereço completo, começando com https:// -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="O Perito">
+  <meta property="og:description" content="Todo mundo viu ele cair. Ninguém viu por quê.">
+  <meta property="og:image" content="imagem-do-link.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="O Perito">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      src: url('assets/fonts/Cinzel.ttf');
+      font-display: block;
+    }
+    html, body { margin: 0; height: 100%; background: #05080A; }
+    #espera {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 24px; box-sizing: border-box; text-align: center;
+      background: radial-gradient(circle at 50% 42%, #101B23, #05080A 60%);
+      color: #E3EDF5; font-family: Roboto, system-ui, sans-serif;
+      transition: opacity .7s;
+    }
+    #espera.saindo { opacity: 0; pointer-events: none; }
+    #espera svg { width: 104px; height: 118px; overflow: visible; }
+    #espera h1 {
+      font: 400 clamp(30px, 7vw, 52px)/1.1 'Cinzel', serif;
+      letter-spacing: .2em; margin: 26px 0 0 .2em;
+    }
+    #aviso {
+      max-width: 430px; min-height: 48px; margin: 22px 0 0;
+      font-size: 16px; line-height: 1.5; color: #FFFFFFB3;
+    }
+    #espera button {
+      margin-top: 18px; padding: 13px 20px; cursor: pointer;
+      background: linear-gradient(#060A0D, #51381A);
+      border: 0; border-bottom: 2px solid #FFA63D;
+      color: #fff; font: 600 13px Roboto, system-ui, sans-serif;
+      letter-spacing: .09em;
+    }
+    /* O visor do robô acende e apaga enquanto o jogo carrega. */
+    #visor { animation: pulsar 2.2s ease-in-out infinite; }
+    .falhou #visor { animation: none; fill: #FF5A3C; }
+    @keyframes pulsar { 0%, 100% { opacity: .15 } 50% { opacity: 1 } }
+  </style>
+</head>
+<body>
+  <div id="espera" role="status">
+    <svg viewBox="-18 -28 36 42" aria-hidden="true">
+      <path fill="#E3EDF5" d="M-11-8C-18-14-17-23-11-27C-13-20-10-15-4-11L4-11C10-15 13-20 11-27C17-23 18-14 11-8C14 0 10 9 5 13L-5 13C-10 9-14 0-11-8Z"/>
+      <rect x="-8.5" y="-4" width="17" height="6" rx="3" fill="#05080B"/>
+      <rect id="visor" x="-6" y="-2" width="12" height="2" rx="1" fill="#4FE3FF"/>
+      <path stroke="#05080B" d="M-2.5 6V10M0 6V10M2.5 6V10"/>
+    </svg>
+    <h1>O PERITO</h1>
+    <p id="aviso"></p>
+    <button id="denovo" hidden>TENTAR DE NOVO</button>
+  </div>
+  <noscript><style>#espera { display: none }</style>
+    <p style="color:#fff;padding:24px">Este jogo precisa do JavaScript ligado.</p>
+  </noscript>
+
+  <script>
+    (function () {
+      const espera = document.getElementById('espera');
+      const aviso = document.getElementById('aviso');
+      const denovo = document.getElementById('denovo');
+      let acabou = false;
+      denovo.onclick = () => location.reload();
+
+      // Internet lenta: explica, em vez de deixar a pessoa sem saber.
+      const calma = setTimeout(() => {
+        aviso.textContent = 'A primeira vez demora mais. O jogo está chegando.';
+      }, 9000);
+      const demais = setTimeout(() => { denovo.hidden = false; }, 60000);
+
+      // O jogo chama esta quando o menu aparece (veja lib/tela_web.dart).
+      window.jogoPronto = () => {
+        if (acabou) return;
+        acabou = true;
+        clearTimeout(calma);
+        clearTimeout(demais);
+        espera.classList.add('saindo');
+        setTimeout(() => espera.remove(), 800);
+      };
+
+      // E esta quando alguma coisa impede o jogo de abrir.
+      window.jogoFalhou = (texto) => {
+        if (acabou) return;
+        clearTimeout(calma);
+        clearTimeout(demais);
+        espera.classList.add('falhou');
+        aviso.textContent = texto ||
+          'O jogo não abriu. Confira a sua internet e tente de novo.';
+        denovo.hidden = false;
+      };
+
+      // Um arquivo do jogo que não chegou.
+      addEventListener('error', (e) => {
+        if (e.target && e.target.tagName === 'SCRIPT') jogoFalhou();
+      }, true);
+      addEventListener('unhandledrejection', () => jogoFalhou());
+
+      // Os robôs precisam do WebGL 2, o 3D do navegador. Sem ele, nem começa.
+      const tela = document.createElement('canvas');
+      const gl = tela.getContext('webgl2');
+      if (!gl) {
+        jogoFalhou('Este navegador não consegue mostrar os robôs em 3D. ' +
+          'Tente em outro navegador ou em outro aparelho.');
+        return;
+      }
+      const solta = gl.getExtension('WEBGL_lose_context');
+      if (solta) solta.loseContext();
+
+      const jogo = document.createElement('script');
+      jogo.src = 'flutter_bootstrap.js';
+      document.body.appendChild(jogo);
+    })();
+  </script>
+</body>
+</html>
