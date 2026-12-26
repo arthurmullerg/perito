@@ -5,7 +5,11 @@ import 'package:perito/pergunta.dart';
 
 void main() {
   // Abre a pergunta e devolve um jeito de ler a resposta.
-  Future<bool? Function()> abrir(WidgetTester t, Size tela) async {
+  Future<bool? Function()> abrir(
+    WidgetTester t,
+    Size tela, {
+    bool obrigatoria = false,
+  }) async {
     t.view
       ..physicalSize = tela
       ..devicePixelRatio = 1;
@@ -20,6 +24,7 @@ void main() {
               titulo: 'Começar um novo caso?',
               texto: 'O caderno, as peças ganhas e a história serão apagados.',
               sim: 'APAGAR E COMEÇAR',
+              obrigatoria: obrigatoria,
             ),
             child: const Text('abrir'),
           ),
@@ -54,6 +59,21 @@ void main() {
 
     resposta = await abrir(t, const Size(360, 740));
     await t.tap(find.text('APAGAR E COMEÇAR'));
+    await t.pumpAndSettle();
+    expect(resposta(), true);
+  });
+
+  testWidgets('a escolha final não se decide sem querer', (t) async {
+    final resposta = await abrir(t, const Size(1280, 720), obrigatoria: true);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.tapAt(const Offset(5, 5));
+    await t.binding.handlePopRoute(); // o "voltar" do celular
+    await t.pumpAndSettle();
+    expect(resposta(), null);
+    expect(find.text('APAGAR E COMEÇAR'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(resposta(), true);
   });

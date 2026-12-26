@@ -88,6 +88,7 @@ class Saida {
     double volume, {
     bool largo = false,
     double espera = 0,
+    double velocidade = 1,
   }) {
     final agora = _audio.currentTime;
     if (_canais.remove(canal) case (final fontes, final ganho)) {
@@ -112,6 +113,7 @@ class Saida {
         _audio.createBufferSource()
           ..buffer = som
           ..loop = true
+          ..playbackRate.value = velocidade
           ..connect(direcao)
           ..start(agora + espera, lado > 0 ? som.duration * 0.43 : 0),
       );

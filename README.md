@@ -46,6 +46,7 @@ a montagem que derrota um pode não servir para o próximo.
 | `lib/pecas.dart`, `lib/rivais.dart` | as peças e os adversários |
 | `lib/arena.dart`, `lib/robo3d.dart` | a luta e os robôs em 3D |
 | `lib/autopsia.dart` | a investigação |
+| `lib/desfecho.dart`, `lib/roteiro.dart` | o final e os textos dos filmes |
 | `lib/sintese.dart` | os sons |
 | `lib/estilo.dart` | botões, painéis e títulos |
 

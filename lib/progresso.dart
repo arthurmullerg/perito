@@ -14,9 +14,15 @@ const _chaveMontagem = 'montagem';
 const _chaveLutas = 'lutas';
 const _chaveRival = 'rival';
 const _chaveFilme = 'filmeVisto';
+const _chaveFinais = 'finais';
 
 // O filme de abertura passa sozinho só na primeira vez.
 bool filmeVisto = false;
+
+// Quais finais você já viu. Os dois juntos somam 3.
+const finalContar = 1;
+const finalEsquecer = 2;
+int finaisVistos = 0;
 
 // Em que ponto da história você está. O menu muda conforme isto.
 enum Momento { inicio, investigando, venceu }
@@ -36,6 +42,7 @@ Future<void> carregarProgresso() async {
   try {
     final memoria = await SharedPreferences.getInstance();
     filmeVisto = memoria.getBool(_chaveFilme) ?? false;
+    finaisVistos = (memoria.getInt(_chaveFinais) ?? 0) & 3;
     montagemAtual = Montagem.doCodigo(memoria.getInt(_chaveMontagem) ?? 0);
     caderno.refazer([
       for (final texto in memoria.getStringList(_chaveLutas) ?? <String>[])
@@ -62,6 +69,7 @@ Future<void> salvarProgresso() async {
     ]);
     await memoria.setInt(_chaveRival, rivalAtual);
     await memoria.setBool(_chaveFilme, filmeVisto);
+    await memoria.setInt(_chaveFinais, finaisVistos);
   } catch (_) {
     // Sem memória, dá para jogar do mesmo jeito. Só não fica guardado.
   }
@@ -71,6 +79,7 @@ Future<void> salvarProgresso() async {
 Future<void> novoCaso() {
   montagemAtual = const Montagem();
   rivalAtual = 0;
+  finaisVistos = 0;
   caderno.limpar();
   return salvarProgresso();
 }

@@ -35,6 +35,7 @@ abstract class Palco {
   bool emPe = false; // celular em pé: a câmera se afasta
   double tremor = 0;
   double clarao = 0; // a tela branca da pancada, de 0 a 1
+  double chuva = 0; // quanto chove na frente da câmera, de 0 a 1
   double _tempo = 0;
   double _antes = -1;
 
@@ -376,6 +377,7 @@ class PalcoSucata extends Palco {
   Scene get cena => _lugar.cena;
 
   PalcoSucata() {
+    chuva = 1;
     _lanterna.setColor(const Color(0xFFFFF0D0).toRgba());
     cena.add(
       Node(name: 'lanterna')
@@ -447,6 +449,229 @@ class PalcoSucata extends Palco {
           _meio(v(-0.75, 1.0, 1.75), v(-0.45, 1.05, 1.3), _entre(p, 0, 1)),
           v(-0.05, 0.98, 0),
           longeEmPe: 1.4,
+        );
+      default:
+        break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A PARTIDA: o ferro-velho pela última vez, com o 08 e a 09
+// ---------------------------------------------------------------------------
+class PalcoPartida extends Palco {
+  final _lugar = FerroVelho(
+    Momento.venceu,
+    const Montagem(),
+    vencidos: const {0, 1},
+    vazio: true,
+  );
+  final _oito = Robo3D(montagem: montagemAtual);
+  final _nove = Robo3D.doRival(rivais[1]);
+  final _lugarOito = Node(name: 'oito');
+  final _lugarNove = Node(name: 'nove');
+
+  static const _solto = Pose(
+    tronco: 0.02,
+    ombro: 0.05,
+    cotovelo: -0.3,
+    avanco: 0,
+    giro: 0.12,
+    ombroEsq: 0.05,
+    cotoveloEsq: -0.3,
+  );
+  static const _maoEstendida = Pose(
+    tronco: 0.12,
+    ombro: -1.0,
+    cotovelo: -0.5,
+    avanco: 0,
+    giro: 0.25,
+    ombroEsq: 0.05,
+    cotoveloEsq: -0.35,
+  );
+  static const _sentada = Pose(
+    tronco: 0.08,
+    ombro: -0.35,
+    cotovelo: -0.6,
+    avanco: 0,
+    giro: 0.12,
+    ombroEsq: -0.3,
+    cotoveloEsq: -0.6,
+  );
+  static const _acendendo = Pose(
+    tronco: 0.42,
+    ombro: -0.95,
+    cotovelo: -0.25,
+    avanco: 0,
+    giro: 0.3,
+    ombroEsq: -0.3,
+    cotoveloEsq: -0.6,
+  );
+
+  @override
+  Scene get cena => _lugar.cena;
+
+  PalcoPartida() {
+    _lugarOito.add(_oito.raiz);
+    _lugarNove
+      ..add(_nove.raiz)
+      ..scale = v(0.9, 1, 0.9);
+    cena
+      ..add(_lugarOito)
+      ..add(_lugarNove);
+    _ligarCamera();
+  }
+
+  @override
+  void _preparar(Cena tomada) {
+    final foram = tomada == Cena.vazio;
+    _lugarOito.visible = !foram;
+    _lugarNove.visible = tomada == Cena.vela || tomada == Cena.partida;
+    _lugar.vela = foram || tomada == Cena.partida ? 1 : 0;
+    chuva = foram ? 0 : 1;
+    if (tomada == Cena.vela) {
+      // Sentados, um de cada lado da vela.
+      _porEm(_lugarOito, v(0.3, -0.87, 0.35), 0.55);
+      _porEm(_lugarNove, v(1.85, -0.87, 0.3), -0.45);
+    } else {
+      _porEm(_lugarOito, v(0, 0, 0.35), 0);
+    }
+    _oito.abrirMao(0);
+  }
+
+  void _porEm(Node no, vm.Vector3 onde, double virado) => no
+    ..position = onde
+    ..rotation = _virar(virado);
+
+  void _vida(
+    Robo3D robo,
+    Pose pose, {
+    double visor = 1,
+    double cima = 0,
+    double lado = 0,
+  }) => robo
+    ..aplicarPose(pose, (math.sin(_tempo * 1.4) + 1) / 2)
+    ..olhar(cima, lado)
+    ..atualizar(tempo: _tempo, calor: 0.12, carga: 1, escolhido: null)
+    ..brilhoDoVisor(visor);
+
+  @override
+  void _filmar(Cena tomada, double t, double p, double dt) {
+    _lugar.atualizar(dt, Reacao.nenhuma);
+    switch (tomada) {
+      case Cena.silencio:
+        // Ele escuta. No fim da frase, os olhos se apagam.
+        _vida(
+          _oito,
+          _solto,
+          visor: t < 2.6 ? 0.9 : (t < 2.9 && math.sin(t * 50) > 0 ? 0.5 : 0),
+          cima: 0.3 * _entre(t, 2.4, 4.2),
+        );
+        _olhar(
+          _meio(v(0.5, 1.85, 2.9), v(0.25, 1.95, 2.2), _entre(p, 0, 1)),
+          v(0, 1.85, 0.35),
+        );
+      case Cena.mao:
+        final abre = _entre(t, 2.6, 4.6);
+        _vida(
+          _oito,
+          Pose.misturar(_solto, _maoEstendida, abre),
+          visor: t < 0.9 ? 0 : 0.4 + 0.8 * _entre(t, 0.9, 2.4),
+          cima: 0.3 - 0.36 * _entre(t, 1.2, 2.6),
+        );
+        _oito.abrirMao(_entre(t, 3.2, 4.6));
+        _olhar(
+          _meio(v(0.45, 1.85, 3.0), v(0.3, 2.1, 4.3), _entre(t, 1, 5)),
+          _meio(v(0, 1.85, 0.35), v(-0.08, 1.32, 0.5), _entre(t, 1.5, 4.5)),
+        );
+      case Cena.fecha:
+        _vida(_oito, _solto, visor: 0.9, cima: -0.05, lado: 0.12);
+        _olhar(
+          _meio(v(0.7, 1.75, 3.0), v(0.5, 1.8, 2.5), _entre(p, 0, 1)),
+          v(0, 1.75, 0.35),
+        );
+      case Cena.olha:
+        // Abaixa a cabeça para onde estariam as suas mãos.
+        final baixa = _entre(t, 2.4, 3.8) - _entre(t, 6.4, 7.4) * 0.7;
+        _vida(
+          _oito,
+          _solto,
+          visor: 0.9 - baixa * 0.25,
+          cima: -0.05 + baixa * 0.55,
+          lado: 0.12 - baixa * 0.1,
+        );
+        _olhar(
+          _meio(v(0.35, 1.7, 2.5), v(0.2, 1.6, 2.2), _entre(p, 0, 1)),
+          v(0, 1.8, 0.35),
+        );
+      case Cena.vela:
+        final acende = _entre(t, 1.8, 3.2);
+        _lugar.vela = acende;
+        chuva = 1 - 0.75 * _entre(t, 3, 8);
+        final alcanca = _entre(t, 0.2, 1.7) * (1 - _entre(t, 3.4, 4.8));
+        _oito.sentar();
+        _nove.sentar();
+        _vida(
+          _oito,
+          Pose.misturar(_sentada, _acendendo, alcanca),
+          cima: 0.3,
+          lado: 0.35,
+        );
+        // Ela acorda com a luz.
+        _vida(
+          _nove,
+          _sentada,
+          visor: 1.1 * _entre(t, 4.2, 5.2),
+          cima: 0.45 - 0.2 * _entre(t, 4.2, 5.6),
+          lado: -0.35,
+        );
+        _olhar(
+          _meio(v(1.0, 0.95, 6.3), v(1.05, 1.0, 5.6), _entre(p, 0, 1)),
+          v(1.05, 0.15, 0.4),
+          longeEmPe: 1.0,
+        );
+      case Cena.partida:
+        chuva = 0.25 * (1 - _entre(t, 0, 2.5));
+        // Andam para o fundo, até a neblina ficar com eles.
+        for (final (i, (lugar, robo)) in [
+          (_lugarOito, _oito),
+          (_lugarNove, _nove),
+        ].indexed) {
+          _porEm(
+            lugar,
+            v(-0.75 - i * 0.85 - t * 0.05, 0, 0.6 - i * 0.15 - t * 0.52),
+            math.pi + 0.08,
+          );
+          final passo = _tempo * 4.2 + i * 1.3;
+          final balanco = math.sin(passo) * 0.22;
+          _vida(
+            robo,
+            Pose(
+              tronco: 0.05,
+              ombro: balanco,
+              cotovelo: -0.35,
+              avanco: 0,
+              giro: 0.12,
+              ombroEsq: -balanco,
+              cotoveloEsq: -0.35,
+            ),
+          );
+          robo.andar(passo, 1.7);
+        }
+        _olhar(
+          _meio(v(0.7, 1.05, 5.8), v(0.6, 1.2, 5.2), _entre(p, 0, 1)),
+          v(emPe ? -0.3 : 0, 0.6, -1),
+          longeEmPe: 1.2,
+        );
+      case Cena.vazio:
+        _olhar(
+          _meio(v(0.6, 1.2, 5.2), v(1.0, 0.6, 2.7), _entre(t, 0, 9)),
+          _meio(
+            v(emPe ? -0.3 : 0, 0.6, -1),
+            v(1.05, 0.08, 0.75),
+            _entre(t, 0, 7),
+          ),
+          longeEmPe: 1.2,
         );
       default:
         break;

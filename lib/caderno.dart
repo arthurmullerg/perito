@@ -5,6 +5,7 @@ import 'estilo.dart';
 import 'historia.dart';
 import 'intro.dart' show Moldura;
 import 'pecas.dart';
+import 'progresso.dart' show finaisVistos;
 import 'rivais.dart';
 import 'robo.dart' show corEnergia;
 
@@ -182,6 +183,7 @@ class _Paginas extends StatelessWidget {
               padding: const EdgeInsets.only(right: 12),
               children: [
                 for (final f in fragmentos(caderno)) CartaoFragmento(f),
+                if (finaisVistos != 0) const CartaoFragmento(paginaArrancada),
                 for (final a in lista) ...[
                   const Divider(height: 26),
                   _pagina(a),

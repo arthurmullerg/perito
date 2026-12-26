@@ -473,20 +473,43 @@ class Robo3D {
     _por(punho, _cilindro(0.07, 0.06), _escuro, v(0, 0.06, 0));
     _por(punho, _caixa(0.2, 0.15, 0.17, 0.045), _acoBraco, v(0, -0.02, 0));
     for (final x in [-0.069, -0.023, 0.023, 0.069]) {
-      _por(
+      final dedo = _por(
         punho,
         _caixa(0.041, 0.09, 0.15, 0.018),
         _acoBraco,
         v(x, -0.09, 0.012),
       );
+      if (lado < 0) _dedos.add(dedo);
     }
-    _por(
+    final polegar = _por(
       punho,
       _caixa(0.05, 0.12, 0.05, 0.02),
       _acoBraco,
       v(-lado * 0.1, -0.04, 0.07),
       girarX: 0.4,
     );
+    if (lado < 0) _polegar = polegar;
+  }
+
+  // Os dedos da mão direita: 0 é o punho fechado, 1 é a mão aberta.
+  final List<Node> _dedos = [];
+  late final Node _polegar;
+
+  void abrirMao(double quanto) {
+    for (final dedo in _dedos) {
+      dedo
+        ..position = v(
+          dedo.position.x,
+          -0.09 - 0.09 * quanto,
+          0.012 - 0.045 * quanto,
+        )
+        ..scale = v(1, 1 + 0.9 * quanto, 1 - 0.66 * quanto);
+    }
+    _polegar
+      ..position = v(0.1 + 0.035 * quanto, -0.04, 0.07 - 0.07 * quanto)
+      ..rotation =
+          vm.Quaternion.axisAngle(v(0, 0, 1), 0.65 * quanto) *
+          vm.Quaternion.axisAngle(v(1, 0, 0), 0.4 * (1 - quanto));
   }
 
   void _montarPerna({
@@ -595,6 +618,29 @@ class Robo3D {
       quadril.rotation = dobra(coxa);
       joelho.rotation = dobra(canela - coxa);
       pe.rotation = dobra(ponta);
+    }
+  }
+
+  // O 08 riscado à mão atrás da cabeça. Só aparece na última autópsia.
+  void riscarNuca() {
+    final giz = _luminoso(const Color(0xFFDCE6EC))..emissiveStrength = 0.55;
+    // De trás, a esquerda de quem olha é o lado positivo.
+    for (final (x, y, raio, alto) in [
+      (0.045, 0.15, 0.03, 1.6),
+      (-0.045, 0.176, 0.021, 1.0),
+      (-0.047, 0.127, 0.026, 1.05),
+    ]) {
+      _por(
+        _cabeca,
+        _anel(raio, 0.0055),
+        giz,
+        v(x, y, -0.147),
+        girarX: math.pi / 2,
+      ).scale = v(
+        1,
+        1,
+        alto,
+      );
     }
   }
 

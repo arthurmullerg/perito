@@ -57,14 +57,29 @@ class FerroVelho {
 
   final Set<int> vencidos;
 
-  FerroVelho(this.momento, Montagem montagem, {this.vencidos = const {}})
-    : robo = Robo3D(montagem: montagem) {
+  // Depois do final: eles foram embora, e só a vela ficou.
+  final bool vazio;
+
+  // Onde a vela fica, no chão.
+  final (double, double) ondeVela;
+
+  // Quanto a vela está acesa, de 0 a 1.
+  double vela = 1;
+
+  FerroVelho(
+    this.momento,
+    Montagem montagem, {
+    this.vencidos = const {},
+    this.vazio = false,
+    this.ondeVela = (1.05, 0.75),
+  }) : robo = Robo3D(montagem: montagem) {
     _chaoECeu();
     _sucata();
     _guindaste();
     _luzes();
     _colocarRobo();
-    if (_emPe) _trofeu();
+    if (vazio) robo.raiz.visible = false;
+    if (_emPe && !vazio) _trofeu();
     if (vencidos.contains(0)) _velaAcesa();
     atualizar(0, Reacao.nenhuma);
   }
@@ -102,9 +117,10 @@ class FerroVelho {
 
   // Depois da Bigorna, alguém deixou uma vela acesa no meio da sucata.
   final _chama = PointLight(intensity: 1.2, range: 2.4);
+  final _fogo = Node(name: 'fogo');
 
   void _velaAcesa() {
-    final vela = Node(name: 'vela')..position = v(1.05, 0, 0.75);
+    final vela = Node(name: 'vela')..position = v(ondeVela.$1, 0, ondeVela.$2);
     vela.add(
       Node(
         mesh: Mesh(
@@ -114,14 +130,12 @@ class FerroVelho {
       )..position = v(0, 0.1, 0),
     );
     vela.add(
-      Node(
-          mesh: Mesh(
-            SphereGeometry(radius: 0.022, segments: 12, rings: 8),
-            UnlitMaterial()..setBaseColor(const Color(0xFFFFE3A0).toRgba()),
-          ),
+      _fogo
+        ..mesh = Mesh(
+          SphereGeometry(radius: 0.022, segments: 12, rings: 8),
+          UnlitMaterial()..setBaseColor(const Color(0xFFFFE3A0).toRgba()),
         )
-        ..position = v(0, 0.235, 0)
-        ..scale = v(0.8, 1.9, 0.8),
+        ..position = v(0, 0.235, 0),
     );
     _chama.setColor(const Color(0xFFFFC46B).toRgba());
     vela.add(
@@ -332,6 +346,11 @@ class FerroVelho {
     final falha = _tempo % 7 > 6.6 && math.sin(_tempo * 47) > 0.1;
     _lampada.intensity = falha ? 4 : 13;
     _chama.intensity =
-        1.1 + 0.2 * math.sin(_tempo * 7) + 0.12 * math.sin(_tempo * 17);
+        (1.1 + 0.2 * math.sin(_tempo * 7) + 0.12 * math.sin(_tempo * 17)) *
+        vela *
+        (vazio ? 2.2 : 1);
+    _fogo
+      ..visible = vela > 0
+      ..scale = v(0.8, 1.9, 0.8) * math.max(0.05, vela);
   }
 }

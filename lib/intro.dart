@@ -19,7 +19,9 @@ const _luar = Color(0xFFE3EDF5);
 const letraAntiga = 'Cinzel';
 
 class Intro extends StatefulWidget {
-  const Intro({super.key});
+  // Sem nada, passa a abertura. O final manda as próprias tomadas.
+  final List<Tomada>? tomadas;
+  const Intro({super.key, this.tomadas});
 
   @override
   State<Intro> createState() => _IntroState();
@@ -34,7 +36,9 @@ class _IntroState extends State<Intro> {
   double t = 0;
   bool saindo = false;
 
-  Tomada get tomada => roteiro[atual];
+  late final fita = widget.tomadas ?? roteiro;
+  bool get _final => widget.tomadas != null;
+  Tomada get tomada => fita[atual];
   Palco get palco => palcos[tomada.lugar]!;
 
   @override
@@ -50,9 +54,13 @@ class _IntroState extends State<Intro> {
     await Scene.initializeStaticResources();
     final prontos = <Lugar, Palco>{};
     for (final (lugar, criar) in <(Lugar, Palco Function())>[
-      (Lugar.arena, () => PalcoArena(aoBater: _bateu)),
-      (Lugar.sucata, PalcoSucata.new),
-      (Lugar.oficina, PalcoOficina.new),
+      if (_final)
+        (Lugar.partida, PalcoPartida.new)
+      else ...[
+        (Lugar.arena, () => PalcoArena(aoBater: _bateu)),
+        (Lugar.sucata, PalcoSucata.new),
+        (Lugar.oficina, PalcoOficina.new),
+      ],
     ]) {
       await Future<void>.delayed(const Duration(milliseconds: 60));
       if (!mounted) return;
@@ -76,8 +84,8 @@ class _IntroState extends State<Intro> {
     t = 0;
     palco.entrar(tomada.cena);
     som
-      ..ambiente(ambienteDe(tomada.lugar))
-      ..musica(tomada.musica);
+      ..ambiente(tomada.ambiente ?? ambienteDe(tomada.lugar))
+      ..musica(tomada.musica, lenta: _final);
   }
 
   void _bateu(double forca, bool acertou) => som.tocar(
@@ -108,7 +116,7 @@ class _IntroState extends State<Intro> {
   }
 
   void _proxima() {
-    if (atual == roteiro.length - 1) {
+    if (atual == fita.length - 1) {
       _sair();
     } else {
       setState(() => _comecar(atual + 1));
@@ -120,6 +128,8 @@ class _IntroState extends State<Intro> {
     if (palcos.isEmpty || saindo) return;
     if (t < tomada.escrita) {
       _pularPara(tomada.escrita);
+    } else if (tomada.cena == Cena.vazio && t < horaDosCreditos) {
+      _pularPara(horaDosCreditos);
     } else {
       _proxima();
     }
@@ -159,17 +169,23 @@ class _IntroState extends State<Intro> {
   double get _escuro {
     final chega = atual == 0
         ? 2.0
-        : roteiro[atual - 1].lugar != tomada.lugar
+        : fita[atual - 1].lugar != tomada.lugar
         ? 1.1
         : 0.35;
-    final fim = atual == roteiro.length - 1;
-    final sai = !fim && roteiro[atual + 1].lugar == tomada.lugar ? 0.3 : 0.8;
+    final fim = atual == fita.length - 1;
+    final sai = !fim && fita[atual + 1].lugar == tomada.lugar ? 0.3 : 0.8;
     final entrada = 1 - t / chega;
     final saida = 1 - (tomada.dura - t) / sai;
     return math.max(entrada, saida).clamp(0.0, 1.0);
   }
 
-  bool get _noTitulo => tomada.cena == Cena.titulo && t >= horaDoTitulo;
+  // Quando o texto dá lugar ao nome do jogo ou aos créditos.
+  double get _horaDoLetreiro => switch (tomada.cena) {
+    Cena.titulo => horaDoTitulo,
+    Cena.vazio => horaDosCreditos,
+    _ => double.infinity,
+  };
+  bool get _noLetreiro => t >= _horaDoLetreiro;
 
   @override
   Widget build(BuildContext context) {
@@ -199,8 +215,16 @@ class _IntroState extends State<Intro> {
                 key: ValueKey(tomada.lugar),
                 onTick: (_, dt) => _aCadaQuadro(dt),
               ),
-              if (tomada.lugar == Lugar.sucata) ...[
-                IgnorePointer(child: CustomPaint(painter: Chuva(quadro))),
+              if (tomada.lugar == Lugar.sucata ||
+                  tomada.lugar == Lugar.partida) ...[
+                IgnorePointer(
+                  child: ListenableBuilder(
+                    listenable: quadro,
+                    child: CustomPaint(painter: Chuva(quadro)),
+                    builder: (_, chuva) =>
+                        Opacity(opacity: palco.chuva, child: chuva),
+                  ),
+                ),
                 IgnorePointer(child: CustomPaint(painter: Nevoa(quadro))),
               ],
               IgnorePointer(
@@ -249,14 +273,21 @@ class _IntroState extends State<Intro> {
 
   // Tudo o que fica por cima do 3D: clarão, escuro, faixas e texto.
   Widget _cortinas(double faixa, bool emPe) {
-    final titulo = _noTitulo;
+    final titulo = _noLetreiro;
+    final nosCreditos = titulo && tomada.cena == Cena.vazio;
+    // Nos créditos, a vela continua acesa atrás das letras.
+    final escuro = nosCreditos
+        ? math.max(_escuro, 0.72 * ((t - horaDosCreditos) / 1.5).clamp(0, 1))
+        : titulo
+        ? 1.0
+        : _escuro;
     return Stack(
       fit: StackFit.expand,
       children: [
         ColoredBox(
           color: const Color(0xFFFFF1DC).withValues(alpha: palco.clarao * 0.85),
         ),
-        ColoredBox(color: Colors.black.withValues(alpha: titulo ? 1 : _escuro)),
+        ColoredBox(color: Colors.black.withValues(alpha: escuro)),
         for (final lado in [Alignment.topCenter, Alignment.bottomCenter])
           Align(
             alignment: lado,
@@ -265,7 +296,9 @@ class _IntroState extends State<Intro> {
               child: SizedBox(width: double.infinity, height: faixa),
             ),
           ),
-        if (titulo)
+        if (nosCreditos)
+          Center(child: _creditos(emPe))
+        else if (titulo)
           Center(child: _titulo(emPe))
         else
           Align(
@@ -275,15 +308,74 @@ class _IntroState extends State<Intro> {
               child: CaixaDeFala(
                 texto: tomada.fala,
                 tempo: t - tomada.entra,
-                resta: math.min(
-                  tomada.dura - t,
-                  tomada.cena == Cena.titulo ? horaDoTitulo - t : 99,
-                ),
+                resta: math.min(tomada.dura - t, _horaDoLetreiro - t),
                 emPe: emPe,
               ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _creditos(bool emPe) {
+    final depois = t - horaDosCreditos;
+    final some = ((tomada.dura - t) / 1.2).clamp(0.0, 1.0);
+    double surge(int i) =>
+        Curves.easeOut.transform(((depois - 0.6 - i * 1.3) / 1.4).clamp(0, 1));
+    Widget linha(String texto, double tamanho, {Color cor = _luar}) => Text(
+      texto,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: letraAntiga,
+        fontSize: tamanho,
+        height: 1.3,
+        letterSpacing: tamanho * 0.08,
+        color: cor,
+        shadows: const [Shadow(color: Color(0x99B9D4EA), blurRadius: 20)],
+      ),
+    );
+    return Opacity(
+      opacity: some,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: CustomPaint(
+            painter: Moldura(
+              Curves.easeOut.transform((depois / 1.6).clamp(0.0, 1.0)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: emPe ? 34 : 110,
+                vertical: 50,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: surge(0),
+                    child: linha('O PERITO', emPe ? 34 : 48),
+                  ),
+                  for (final (i, (antes, nome)) in creditos.indexed)
+                    Opacity(
+                      opacity: surge(i + 1),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 22),
+                        child: Column(
+                          children: [
+                            if (antes.isNotEmpty)
+                              linha(antes, 13, cor: const Color(0xB3E3EDF5)),
+                            linha(nome, emPe ? 20 : 23),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

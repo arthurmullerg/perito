@@ -33,6 +33,7 @@ class Som {
   bool acordado = false; // vira verdade no primeiro clique
   Ambiente? _atual;
   bool _querMusica = false;
+  bool _lenta = false;
   bool _primeiraVez = true;
 
   // O que cada canal deve tocar. Se o som ainda não ficou pronto, ele entra
@@ -115,9 +116,16 @@ class Som {
     double volume, {
     bool largo = false,
     double espera = 0,
+    double velocidade = 1,
   }) {
-    void pedir() =>
-        _saida.fundo(canal, nome, volume, largo: largo, espera: espera);
+    void pedir() => _saida.fundo(
+      canal,
+      nome,
+      volume,
+      largo: largo,
+      espera: espera,
+      velocidade: velocidade,
+    );
     if (nome == null) {
       _nomes.remove(canal);
     } else {
@@ -148,15 +156,18 @@ class Som {
   }
 
   // A música só toca no menu. Nas outras telas, ela some devagar.
-  void musica(bool sim) {
-    if (sim == _querMusica) return;
+  // Lenta, ela fica também mais grave: é assim que toca no final.
+  void musica(bool sim, {bool lenta = false}) {
+    if (sim == _querMusica && (!sim || lenta == _lenta)) return;
     _querMusica = sim;
+    _lenta = lenta;
     // Ao abrir o jogo, um respiro antes de a música entrar.
     _fundo(
       'musica',
       sim ? 'musica' : null,
       _volumeMusica,
       espera: _primeiraVez ? 1.5 : 0.5,
+      velocidade: lenta ? 0.8 : 1,
     );
     _primeiraVez = false;
   }

@@ -13,10 +13,13 @@ Future<bool> perguntar(
   required String texto,
   required String sim,
   String nao = 'CANCELAR',
+  // Uma escolha sem volta e sem lado certo: não dá para fechar, e nada vem
+  // marcado.
+  bool obrigatoria = false,
 }) async {
   final resposta = await showGeneralDialog<bool>(
     context: context,
-    barrierDismissible: true,
+    barrierDismissible: !obrigatoria,
     barrierLabel: nao,
     barrierColor: const Color(0xC7020406),
     transitionDuration: const Duration(milliseconds: 450),
@@ -24,6 +27,7 @@ Future<bool> perguntar(
     transitionBuilder: (_, _, _, filho) => filho,
     pageBuilder: (_, animacao, _) => Pergunta(
       abre: animacao,
+      obrigatoria: obrigatoria,
       titulo: titulo,
       texto: texto,
       sim: sim,
@@ -39,6 +43,7 @@ class Pergunta extends StatefulWidget {
   final String texto;
   final String sim;
   final String nao;
+  final bool obrigatoria;
   const Pergunta({
     super.key,
     required this.abre,
@@ -46,6 +51,7 @@ class Pergunta extends StatefulWidget {
     required this.texto,
     required this.sim,
     required this.nao,
+    this.obrigatoria = false,
   });
 
   @override
@@ -54,7 +60,7 @@ class Pergunta extends StatefulWidget {
 
 class _PerguntaState extends State<Pergunta> {
   // Começa no "não": um Enter sem querer não apaga nada.
-  bool marcouSim = false;
+  late bool? marcouSim = widget.obrigatoria ? null : false;
 
   void _marcar(bool sim) {
     if (marcouSim == sim) return;
@@ -70,15 +76,14 @@ class _PerguntaState extends State<Pergunta> {
   KeyEventResult _tecla(FocusNode _, KeyEvent tecla) {
     if (tecla is! KeyDownEvent) return KeyEventResult.ignored;
     switch (tecla.logicalKey) {
-      case LogicalKeyboardKey.arrowLeft ||
-          LogicalKeyboardKey.arrowRight ||
-          LogicalKeyboardKey.arrowUp ||
-          LogicalKeyboardKey.arrowDown:
-        _marcar(!marcouSim);
+      case LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowUp:
+        _marcar(false);
+      case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowDown:
+        _marcar(true);
       case LogicalKeyboardKey.enter:
-        _responder(marcouSim);
+        if (marcouSim case final sim?) _responder(sim);
       case LogicalKeyboardKey.escape:
-        _responder(false);
+        if (!widget.obrigatoria) _responder(false);
       default:
         return KeyEventResult.ignored;
     }
@@ -91,8 +96,12 @@ class _PerguntaState extends State<Pergunta> {
     final emPe = tela.width < tela.height;
     final escolhas = [
       _escolha(widget.nao, false, corEnergia),
-      // Vermelho: esta não tem volta.
-      _escolha(widget.sim, true, const Color(0xFFFF5A3C)),
+      // Vermelho é só para o que apaga. Na escolha final, nenhuma é a errada.
+      _escolha(
+        widget.sim,
+        true,
+        widget.obrigatoria ? corEnergia : const Color(0xFFFF5A3C),
+      ),
     ];
     final conteudo = Column(
       mainAxisSize: MainAxisSize.min,
@@ -127,32 +136,35 @@ class _PerguntaState extends State<Pergunta> {
       ],
     );
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _tecla,
-      child: SafeArea(
-        child: Center(
-          child: Material(
-            type: MaterialType.transparency,
-            child: ListenableBuilder(
-              listenable: widget.abre,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: emPe ? 26 : 80,
-                    vertical: emPe ? 42 : 46,
+    return PopScope(
+      canPop: !widget.obrigatoria,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _tecla,
+        child: SafeArea(
+          child: Center(
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListenableBuilder(
+                listenable: widget.abre,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: emPe ? 26 : 80,
+                      vertical: emPe ? 42 : 46,
+                    ),
+                    child: conteudo,
                   ),
-                  child: conteudo,
                 ),
+                builder: (_, filho) {
+                  final abre = Curves.easeOutCubic.transform(widget.abre.value);
+                  return Opacity(
+                    opacity: abre,
+                    child: CustomPaint(painter: Moldura(abre), child: filho),
+                  );
+                },
               ),
-              builder: (_, filho) {
-                final abre = Curves.easeOutCubic.transform(widget.abre.value);
-                return Opacity(
-                  opacity: abre,
-                  child: CustomPaint(painter: Moldura(abre), child: filho),
-                );
-              },
             ),
           ),
         ),

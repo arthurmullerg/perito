@@ -7,7 +7,7 @@ import 'sintese.dart' show Ambiente, Efeito;
 // Cada tomada é um pedaço do filme: onde acontece, o que se lê e o que se
 // ouve. Para mudar a história, mude só os textos daqui.
 
-enum Lugar { arena, sucata, oficina }
+enum Lugar { arena, sucata, oficina, partida }
 
 enum Cena {
   plateia,
@@ -23,6 +23,14 @@ enum Cena {
   montagem,
   volta,
   titulo,
+  // O final:
+  silencio,
+  mao,
+  fecha,
+  olha,
+  vela,
+  partida,
+  vazio,
 }
 
 // Um som na hora certa: "quando" são os segundos desde o começo da tomada.
@@ -51,6 +59,7 @@ class Tomada {
   final double entra; // quando o texto começa
   final double minimo; // duração mínima, para a cena caber inteira
   final bool musica;
+  final Ambiente? ambiente; // só quando muda no meio do lugar
   final List<Deixa> sons;
 
   const Tomada(
@@ -60,6 +69,7 @@ class Tomada {
     this.entra = 0.9,
     this.minimo = 0,
     this.musica = true,
+    this.ambiente,
     this.sons = const [],
   });
 
@@ -200,9 +210,93 @@ final roteiro = [
 // Em que momento da última tomada a tela apaga e o nome do jogo aparece.
 const horaDoTitulo = 6.0;
 
+// ---------------------------------------------------------------------------
+// O FINAL: duas cenas da sua escolha e três que são iguais para os dois
+// ---------------------------------------------------------------------------
+final roteiroContar = [
+  Tomada(
+    Cena.silencio,
+    Lugar.partida,
+    'Você contou tudo.\nEle ficou em silêncio por muito tempo.',
+    minimo: 7.5,
+    sons: [
+      _som(2.6, Efeito.estalo, 0.16),
+      _som(4.4, Efeito.coracao, 0.3),
+      _som(6.2, Efeito.coracao, 0.3),
+    ],
+  ),
+  Tomada(
+    Cena.mao,
+    Lugar.partida,
+    'Ele lembrou de tudo.\nE, mesmo assim, estendeu a mão.',
+    minimo: 7.5,
+    sons: [_som(0.9, Efeito.voltou, 0.25), _som(2.8, Efeito.motor, 0.12)],
+  ),
+  ..._partida,
+];
+
+final roteiroEsquecer = [
+  Tomada(
+    Cena.fecha,
+    Lugar.partida,
+    'Você fechou o caderno.\nEle ainda esperava uma resposta.',
+    minimo: 6.5,
+    sons: [_som(0.7, Efeito.estalo, 0.2)],
+  ),
+  Tomada(
+    Cena.olha,
+    Lugar.partida,
+    'Ele nunca perguntou.\nMas, às vezes, olha para as suas mãos.',
+    minimo: 7.5,
+    sons: [_som(2.4, Efeito.motor, 0.1)],
+  ),
+  ..._partida,
+];
+
+final _partida = [
+  Tomada(
+    Cena.vela,
+    Lugar.partida,
+    'Ele consertou a 09.\nE acendeu uma vela.',
+    minimo: 8,
+    sons: [
+      _som(1.8, Efeito.estalo, 0.12, lado: 0.2),
+      _som(4.2, Efeito.voltou, 0.2, lado: 0.4),
+    ],
+  ),
+  Tomada(
+    Cena.partida,
+    Lugar.partida,
+    'A chuva parou.\nOs dois foram embora sem olhar para trás.',
+    minimo: 9,
+    ambiente: Ambiente.noite,
+    sons: [
+      for (var i = 0; i < 9; i++)
+        _som(0.6 + i * 0.8, Efeito.pes, 0.07 - i * 0.006, eco: 0.4 + i * 0.05),
+    ],
+  ),
+  Tomada(
+    Cena.vazio,
+    Lugar.partida,
+    'Todo mundo viu ele cair.\nSó você viu ele levantar.',
+    minimo: 22,
+    ambiente: Ambiente.noite,
+    sons: [_som(7.0, Efeito.sino, 0.2, eco: 0.9)],
+  ),
+];
+
+// Os créditos. A primeira linha de cada par é a menor.
+const creditos = [
+  ('Uma história de', 'Arthur'),
+  ('Código escrito com', 'Claude'),
+  ('Feito em', 'Flutter'),
+  ('', 'Obrigado por jogar'),
+];
+const horaDosCreditos = 7.0;
+
 // O que se ouve ao fundo em cada lugar. Na arena, nada além da música.
 Ambiente? ambienteDe(Lugar lugar) => switch (lugar) {
   Lugar.arena => null,
-  Lugar.sucata => Ambiente.chuva,
+  Lugar.sucata || Lugar.partida => Ambiente.chuva,
   Lugar.oficina => Ambiente.oficina,
 };

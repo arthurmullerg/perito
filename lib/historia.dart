@@ -42,6 +42,13 @@ List<Fragmento> fragmentos(Caderno caderno) {
   ];
 }
 
+// Só entra no caderno depois de um dos finais.
+const paginaArrancada = Fragmento(
+  'A página arrancada',
+  '"07, 08, 09. Os três são meus. Hoje eu fecho a blindagem." '
+      'A letra é sua.',
+);
+
 // O pedaço de papel que aparece no fim da luta e no caderno.
 class CartaoFragmento extends StatelessWidget {
   final Fragmento fragmento;

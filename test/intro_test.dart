@@ -19,8 +19,13 @@ void main() {
   });
 
   test('cada cena aparece uma vez e dá tempo de ler', () {
-    expect([for (final t in roteiro) t.cena], Cena.values);
-    for (final t in roteiro) {
+    // A abertura vai até o título; os dois finais usam o resto.
+    final titulo = Cena.titulo.index + 1;
+    expect([for (final t in roteiro) t.cena], Cena.values.take(titulo));
+    expect({
+      for (final t in [...roteiroContar, ...roteiroEsquecer]) t.cena,
+    }, Cena.values.skip(titulo).toSet());
+    for (final t in [...roteiro, ...roteiroContar, ...roteiroEsquecer]) {
       expect(t.dura - t.escrita, greaterThanOrEqualTo(2.3), reason: t.fala);
       for (final s in t.sons) {
         expect(s.quando, lessThan(t.dura), reason: t.fala);
@@ -28,6 +33,12 @@ void main() {
     }
     // O texto da última cena termina antes de o título entrar.
     expect(roteiro.last.escrita + 1.5, lessThan(horaDoTitulo));
+    expect(roteiroContar.last.escrita + 1.5, lessThan(horaDosCreditos));
+    // Dá tempo de aparecer tudo e de ler a última linha.
+    expect(
+      horaDosCreditos + 2 + creditos.length * 1.3 + 4,
+      lessThan(roteiroContar.last.dura),
+    );
     final total = roteiro.fold(0.0, (soma, t) => soma + t.dura);
     expect(total, inInclusiveRange(60, 100));
   });
@@ -48,7 +59,7 @@ void main() {
       t.view
         ..physicalSize = tela
         ..devicePixelRatio = 1;
-      for (final tomada in roteiro) {
+      for (final tomada in [...roteiro, ...roteiroContar, ...roteiroEsquecer]) {
         await t.pumpWidget(
           MaterialApp(
             home: Center(

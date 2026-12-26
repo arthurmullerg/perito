@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 import 'autopsia.dart';
 import 'caderno.dart';
 import 'cenario.dart';
+import 'desfecho.dart';
 import 'estilo.dart';
 import 'historia.dart';
 import 'luta.dart';
@@ -334,6 +335,23 @@ class _ArenaState extends State<Arena> {
     _recomecar();
   }
 
+  // Venceu todos: falta só entender a primeira queda.
+  bool saindo = false;
+
+  Future<void> _ultimaAutopsia() async {
+    final viu = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const Desfecho()));
+    if (!mounted) return;
+    if (viu != true) {
+      som
+        ..ambiente(null)
+        ..musica(false);
+      return;
+    }
+    setState(() => saindo = true);
+    Navigator.of(context).pop();
+  }
+
   void _proximoRival() {
     rivalAtual++;
     salvarProgresso();
@@ -553,6 +571,7 @@ class _ArenaState extends State<Arena> {
     final tela = MediaQuery.sizeOf(context);
     abertura = tela.width < tela.height ? 1.15 : 0.785;
     _ajustarLente();
+    if (saindo) return const Scaffold(backgroundColor: Colors.black);
     return Scaffold(
       backgroundColor: const Color(0xFF05080A),
       body: Stack(
@@ -627,6 +646,8 @@ class _ArenaState extends State<Arena> {
   Widget _resultado() {
     final ganhei = luta.vencedor == luta.eu;
     final temProximo = ganhei && rivalAtual + 1 < rivais.length;
+    final temFinal =
+        ganhei && finaisVistos == 0 && caderno.vencidos.length == rivais.length;
     return Painel(
       larguraMaxima: 480,
       cor: ganhei ? corEnergia : corPerigo,
@@ -658,13 +679,19 @@ class _ArenaState extends State<Arena> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (temFinal)
+                Botao(
+                  'A última autópsia',
+                  forte: true,
+                  aoTocar: _ultimaAutopsia,
+                ),
               Botao(
                 temProximo
                     ? 'Enfrentar ${rivais[rivalAtual + 1].nome}'
                     : ganhei
                     ? 'Lutar de novo'
                     : 'Abrir a autópsia',
-                forte: true,
+                forte: !temFinal,
                 aoTocar: temProximo
                     ? _proximoRival
                     : ganhei

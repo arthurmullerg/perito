@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'abertura.dart';
 import 'arena.dart';
 import 'caderno.dart';
+import 'desfecho.dart';
 import 'ferro_velho.dart';
 import 'intro.dart';
 import 'main.dart' show Oficina;
@@ -81,12 +82,20 @@ class _MenuState extends State<Menu> {
     );
     camera = OrbitCameraController(distance: 4.3, polar: 0.09, minPolar: 0);
     lente = CameraComponent(activateOnMount: true);
-    lugar = FerroVelho(momentoAtual, montagemAtual, vencidos: caderno.vencidos)
-      ..cena.add(
-        Node(name: 'camera')
-          ..addComponent(lente)
-          ..addComponent(camera),
-      );
+    lugar =
+        FerroVelho(
+            momentoAtual,
+            montagemAtual,
+            vencidos: caderno.vencidos,
+            vazio: finaisVistos != 0,
+            // No lugar onde ele ficava, para aparecer também no celular.
+            ondeVela: finaisVistos != 0 ? (0.5, 0.2) : (1.05, 0.75),
+          )
+          ..cena.add(
+            Node(name: 'camera')
+              ..addComponent(lente)
+              ..addComponent(camera),
+          );
   }
 
   @override
@@ -123,6 +132,16 @@ class _MenuState extends State<Menu> {
   bool get _venceuTodos => caderno.vencidos.length == rivais.length;
 
   List<Opcao> get opcoes => [
+    if (_venceuTodos)
+      Opcao(
+        switch (finaisVistos) {
+          0 => 'A ÚLTIMA AUTÓPSIA',
+          3 => 'REVER O FINAL',
+          _ => 'VER O OUTRO FINAL',
+        },
+        Reacao.olhar,
+        () => _abrir(Desfecho(naPagina: finaisVistos != 0), comMusica: true),
+      ),
     if (_venceuEste && !_venceuTodos)
       Opcao('ENFRENTAR ${_proximo.nome.toUpperCase()}', Reacao.olhar, () {
         rivalAtual = rivais.indexOf(_proximo);
@@ -161,6 +180,9 @@ class _MenuState extends State<Menu> {
 
   // O que o ferro-velho sussurra em cada momento da história.
   String get _frase {
+    if (finaisVistos != 0) {
+      return 'Eles foram embora.\nA vela continua acesa.';
+    }
     if (_venceuTodos) return 'Dois caíram.\nNinguém disse quem é o 08.';
     if (rivalAtual == 1) {
       return momentoAtual == Momento.venceu
@@ -372,11 +394,24 @@ class _MenuState extends State<Menu> {
           _frase,
           style: const TextStyle(fontSize: 17, color: Colors.white70),
         ),
-        const Spacer(),
-        if (som.acordado)
-          for (var i = 0; i < lista.length; i++) _linha(lista[i], i)
-        else
-          _convite(),
+        const SizedBox(height: 12),
+        // Em telas baixas, as opções rolam em vez de sair da tela.
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (som.acordado)
+                    for (final (i, opcao) in lista.indexed) _linha(opcao, i)
+                  else
+                    _convite(),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -20,5 +20,6 @@ class Saida {
     double volume, {
     bool largo = false,
     double espera = 0,
+    double velocidade = 1,
   }) {}
 }
